@@ -187,6 +187,7 @@ export default function OrderConfirmationContent() {
             subtotal={order.subtotal}
             shipping={order.shippingCost}
             total={order.total}
+            bpcDiscount={order.bpcDiscount}
             promoDiscount={order.promoDiscount}
             bundleDiscount={order.bundleDiscount}
             bundleDiscountLabel={order.bundleDiscountLabel}

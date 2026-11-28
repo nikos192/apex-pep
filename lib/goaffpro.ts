@@ -36,7 +36,7 @@ export interface GoAffProOrder {
 }
 
 export function createGoAffProOrder(order: CompletedOrder): GoAffProOrder {
-  const discount = (order.promoDiscount || 0) + (order.bundleDiscount || 0);
+  const discount = (order.bpcDiscount ?? 0) + (order.bundleDiscount ?? 0) + (order.promoDiscount ?? 0);
 
   return {
     id: order.orderNumber,

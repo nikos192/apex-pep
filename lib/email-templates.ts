@@ -1,9 +1,19 @@
-import { OrderPayload, generateOrderNumber } from "@/lib/order";
+import { BPC_DISCOUNT_LABEL } from "@/lib/catalog";
+import type { OrderPayload } from "@/lib/order";
 
 interface OrderEmailProps {
   orderNumber: string;
   payload: OrderPayload;
   orderDate: string;
+}
+
+function bpcDiscountRow(discount = 0) {
+  return discount > 0
+    ? `<div class="detail-row">
+        <span class="detail-label">${BPC_DISCOUNT_LABEL}</span>
+        <span class="detail-value">-$${discount.toFixed(2)}</span>
+      </div>`
+    : "";
 }
 
 export function OrderEmailTemplate({
@@ -126,6 +136,7 @@ export function OrderEmailTemplate({
         <span class="detail-label">Subtotal</span>
         <span class="detail-value">$${payload.subtotal.toFixed(2)}</span>
       </div>
+      ${bpcDiscountRow(payload.bpcDiscount)}
       ${
         payload.bundleDiscount && payload.bundleDiscount > 0
           ? `<div class="detail-row">
@@ -259,6 +270,7 @@ export function CustomerConfirmationEmailTemplate({
         <span class="detail-label">Subtotal</span>
         <span class="detail-value">$${payload.subtotal.toFixed(2)}</span>
       </div>
+      ${bpcDiscountRow(payload.bpcDiscount)}
       ${
         payload.bundleDiscount && payload.bundleDiscount > 0
           ? `<div class="detail-row">

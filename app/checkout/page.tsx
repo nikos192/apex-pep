@@ -9,7 +9,9 @@ import { useCartActions } from "@/app/hooks/useCartActions";
 import { formatPrice } from "@/lib/utils";
 import { getOrderPricing, normalizePromoCode, validateOrderPayload } from "@/lib/order";
 import type { OrderPayload } from "@/lib/order";
-import { BULK_PRODUCT_IDS, BAC_WATER_BULK_ID, BAC_WATER_BULK_ADDON_PRICE } from "@/lib/catalog";
+import { BPC_DISCOUNT_LABEL, BULK_PRODUCT_IDS, getProduct } from "@/lib/catalog";
+
+const suggestedProduct = getProduct("bac-water-10ml");
 
 export default function CheckoutPage() {
   const { cart } = useCart();
@@ -46,16 +48,8 @@ export default function CheckoutPage() {
   const BULK_SHIPPING_COST = 50;
 
   // Calculate totals
-  const subtotal = cart.total;
+  const { subtotal, bpcDiscount, bundleDiscount } = cart;
   const hasBulkItem = cart.items.some((item) => BULK_PRODUCT_IDS.includes(item.productId));
-  const hasNonBacBulkItem = cart.items.some(
-    (item) => BULK_PRODUCT_IDS.includes(item.productId) && item.productId !== BAC_WATER_BULK_ID
-  );
-  const bacWaterBulkItem = cart.items.find((item) => item.productId === BAC_WATER_BULK_ID);
-  const bundleDiscount =
-    hasNonBacBulkItem && bacWaterBulkItem
-      ? Math.max(0, (bacWaterBulkItem.price - BAC_WATER_BULK_ADDON_PRICE) * bacWaterBulkItem.quantity)
-      : 0;
   const baseShippingCost = hasBulkItem ? BULK_SHIPPING_COST : SHIPPING_COST;
   const shippingCost = formData.shippingOption === "standard" ? baseShippingCost : 0;
   const promoCode = normalizePromoCode(formData.promoCode);
@@ -64,6 +58,7 @@ export default function CheckoutPage() {
     shippingCost,
     promoCode,
     bundleDiscount,
+    bpcDiscount,
   });
 
   const handleInputChange = (
@@ -118,6 +113,7 @@ export default function CheckoutPage() {
         note: formData.note,
         ...(promoCode && { promoCode }),
         ...(promoPercent > 0 && { promoPercent, promoDiscount }),
+        ...(bpcDiscount > 0 && { bpcDiscount }),
         ...(bundleDiscount > 0 && {
           bundleDiscount,
           bundleDiscountLabel: "BAC Water bulk add-on",
@@ -212,7 +208,7 @@ export default function CheckoutPage() {
           <div className="lg:col-span-2 space-y-6 lg:space-y-8">
             {/* Global Error Message */}
             {submitError && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3 md:p-4 text-red-700 text-sm md:text-base">
+              <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 md:p-4 text-red-700 text-sm md:text-base">
                 {submitError}
               </div>
             )}
@@ -281,7 +277,7 @@ export default function CheckoutPage() {
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-slate-900 text-sm md:text-base truncate">
+                      <h3 className="break-words font-semibold text-slate-900 text-sm md:text-base">
                         {item.name}
                       </h3>
                       <p className="text-slate-600 text-xs md:text-sm mt-1">
@@ -305,14 +301,11 @@ export default function CheckoutPage() {
             {/* Important Notice */}
             <div className="border border-amber-200 bg-amber-50 rounded-lg p-4 md:p-6">
               <h3 className="font-semibold text-amber-900 mb-2 text-sm md:text-base">
-                Important Information
+                Research use
               </h3>
-              <ul className="text-xs md:text-sm text-amber-800 space-y-1 md:space-y-2">
-                <li>✓ All products are intended for research purposes only</li>
-                <li>✓ Products must be stored according to instructions</li>
-                <li>✓ Third-party tested for purity and potency</li>
-                <li>✓ We follow all Australian biosafety and export regulations</li>
-              </ul>
+              <p className="text-sm text-amber-900">
+                For laboratory research only. Not for human consumption. Follow the storage and handling instructions supplied with your order.
+              </p>
             </div>
 
             {/* Contact Information */}
@@ -323,16 +316,18 @@ export default function CheckoutPage() {
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
+                  <label htmlFor="checkout-email" className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
                     Email Address *
                   </label>
                   <input
                     type="email"
+                    id="checkout-email"
                     name="email"
+                    autoComplete="email"
                     value={formData.email}
                     onChange={handleInputChange}
                     placeholder="your@email.com"
-                    className={`input-field text-sm ${errors.email ? "border-red-500" : ""}`}
+                    className={`input-field ${errors.email ? "border-red-500" : ""}`}
                     disabled={isLoading}
                     required
                   />
@@ -352,16 +347,18 @@ export default function CheckoutPage() {
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
                   <div>
-                    <label className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
+                    <label htmlFor="checkout-firstName" className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
                       First Name *
                     </label>
                     <input
                       type="text"
+                      id="checkout-firstName"
                       name="firstName"
+                      autoComplete="given-name"
                       value={formData.firstName}
                       onChange={handleInputChange}
                       placeholder="John"
-                      className={`input-field text-sm ${errors.firstName ? "border-red-500" : ""}`}
+                      className={`input-field ${errors.firstName ? "border-red-500" : ""}`}
                       disabled={isLoading}
                       required
                     />
@@ -371,16 +368,18 @@ export default function CheckoutPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
+                    <label htmlFor="checkout-lastName" className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
                       Last Name *
                     </label>
                     <input
                       type="text"
+                      id="checkout-lastName"
                       name="lastName"
+                      autoComplete="family-name"
                       value={formData.lastName}
                       onChange={handleInputChange}
                       placeholder="Doe"
-                      className={`input-field text-sm ${errors.lastName ? "border-red-500" : ""}`}
+                      className={`input-field ${errors.lastName ? "border-red-500" : ""}`}
                       disabled={isLoading}
                       required
                     />
@@ -391,16 +390,18 @@ export default function CheckoutPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
+                  <label htmlFor="checkout-address1" className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
                     Street Address *
                   </label>
                   <input
                     type="text"
+                    id="checkout-address1"
                     name="address1"
+                    autoComplete="address-line1"
                     value={formData.address1}
                     onChange={handleInputChange}
                     placeholder="123 Main Street"
-                    className={`input-field text-sm ${errors.address1 ? "border-red-500" : ""}`}
+                    className={`input-field ${errors.address1 ? "border-red-500" : ""}`}
                     disabled={isLoading}
                     required
                   />
@@ -410,32 +411,36 @@ export default function CheckoutPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
+                  <label htmlFor="checkout-address2" className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
                     Apartment, suite, etc. (optional)
                   </label>
                   <input
                     type="text"
+                    id="checkout-address2"
                     name="address2"
+                    autoComplete="address-line2"
                     value={formData.address2}
                     onChange={handleInputChange}
                     placeholder="Apt 4B"
-                    className="input-field text-sm"
+                    className="input-field"
                     disabled={isLoading}
                   />
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 md:gap-4">
                   <div>
-                    <label className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
+                    <label htmlFor="checkout-suburb" className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
                       Suburb *
                     </label>
                     <input
                       type="text"
+                      id="checkout-suburb"
                       name="suburb"
+                      autoComplete="address-level2"
                       value={formData.suburb}
                       onChange={handleInputChange}
                       placeholder="Sydney"
-                      className={`input-field text-sm ${errors.suburb ? "border-red-500" : ""}`}
+                      className={`input-field ${errors.suburb ? "border-red-500" : ""}`}
                       disabled={isLoading}
                       required
                     />
@@ -445,16 +450,18 @@ export default function CheckoutPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
+                    <label htmlFor="checkout-state" className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
                       State *
                     </label>
                     <input
                       type="text"
+                      id="checkout-state"
                       name="state"
+                      autoComplete="address-level1"
                       value={formData.state}
                       onChange={handleInputChange}
                       placeholder="NSW"
-                      className={`input-field text-sm ${errors.state ? "border-red-500" : ""}`}
+                      className={`input-field ${errors.state ? "border-red-500" : ""}`}
                       disabled={isLoading}
                       required
                     />
@@ -464,16 +471,19 @@ export default function CheckoutPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
+                    <label htmlFor="checkout-postcode" className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
                       Postcode *
                     </label>
                     <input
                       type="text"
+                      id="checkout-postcode"
                       name="postcode"
+                      inputMode="numeric"
+                      autoComplete="postal-code"
                       value={formData.postcode}
                       onChange={handleInputChange}
                       placeholder="2000"
-                      className={`input-field text-sm ${errors.postcode ? "border-red-500" : ""}`}
+                      className={`input-field ${errors.postcode ? "border-red-500" : ""}`}
                       disabled={isLoading}
                       required
                     />
@@ -484,16 +494,18 @@ export default function CheckoutPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
+                  <label htmlFor="checkout-phone" className="block text-xs md:text-sm font-medium text-slate-700 mb-2">
                     Phone Number *
                   </label>
                   <input
                     type="tel"
+                    id="checkout-phone"
                     name="phone"
+                    autoComplete="tel"
                     value={formData.phone}
                     onChange={handleInputChange}
                     placeholder="+61 2 XXXX XXXX"
-                    className={`input-field text-sm ${errors.phone ? "border-red-500" : ""}`}
+                    className={`input-field ${errors.phone ? "border-red-500" : ""}`}
                     disabled={isLoading}
                     required
                   />
@@ -558,11 +570,13 @@ export default function CheckoutPage() {
 
               <input
                 type="text"
+                aria-label="Promo code"
+                spellCheck={false}
                 name="promoCode"
                 value={formData.promoCode}
                 onChange={handleInputChange}
                 placeholder="Enter promo code (optional)"
-                className="input-field text-sm"
+                className="input-field"
                 disabled={isLoading}
               />
               <p className="text-xs text-slate-600 mt-2">
@@ -582,11 +596,12 @@ export default function CheckoutPage() {
               </h2>
 
               <textarea
+                aria-label="Order notes"
                 name="note"
                 value={formData.note}
                 onChange={handleInputChange}
                 placeholder="Add any special instructions or notes here (optional)"
-                className="input-field text-sm"
+                className="input-field"
                 rows={3}
                 disabled={isLoading}
               />
@@ -608,7 +623,7 @@ export default function CheckoutPage() {
                   I acknowledge that these products are for research purposes
                   only and not for human consumption. I understand the storage
                   and handling requirements and will comply with all applicable
-                  laws and regulations. I also confirm that I am authorized to
+                  laws and regulations. I also confirm that I am authorised to
                   receive these products in my location.
                 </span>
               </label>
@@ -626,7 +641,7 @@ export default function CheckoutPage() {
                 disabled={isLoading}
                 className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed text-sm md:text-base py-3 md:py-4"
               >
-                {isLoading ? "Processing..." : "Complete Order"}
+                {isLoading ? "Processing…" : "Complete Order"}
               </button>
 
               <Link href="/peptides" className="btn-secondary w-full text-center block text-sm md:text-base py-3 md:py-4">
@@ -635,29 +650,32 @@ export default function CheckoutPage() {
             </div>
           </div>
 
+          {/* Right column */}
+          <aside className="min-w-0 space-y-5 lg:self-start lg:sticky lg:top-24">
             {/* Suggested Product */}
+            {suggestedProduct && suggestedProduct.available !== false && (
             <div className="bg-white border border-slate-200 rounded-lg p-4 md:p-6">
               <h2 className="text-lg font-semibold text-slate-900 mb-3">Suggested</h2>
               <div className="flex items-center gap-4">
                 <div className="h-16 w-16 rounded-lg overflow-hidden bg-slate-50 border border-slate-200 flex-shrink-0">
                   <Image
-                    src="/images/bac water 10ml.png"
-                    alt="BAC Water 10ML"
+                    src={suggestedProduct.image}
+                    alt=""
                     width={64}
                     height={64}
                     className="object-cover w-full h-full"
                   />
                 </div>
                 <div className="flex-1">
-                  <div className="text-sm font-semibold text-slate-900">BAC Water 10ML</div>
-                  <div className="text-xs text-slate-600">Bacteriostatic water for peptide reconstitution</div>
+                  <div className="text-sm font-semibold text-slate-900">{suggestedProduct.name}</div>
+                  <div className="text-xs text-slate-600">Single vial</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-sm font-semibold text-slate-900 mb-2">$30</div>
+                  <div className="text-sm font-semibold text-slate-900 mb-2">{formatPrice(suggestedProduct.salePrice ?? suggestedProduct.regularPrice)}</div>
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => addToCart({ id: 'bac-water-10ml', name: 'BAC Water 10ML', price: 30, image: '/images/bac water 10ml.png' })}
+                      onClick={() => addToCart({ ...suggestedProduct, price: suggestedProduct.salePrice ?? suggestedProduct.regularPrice })}
                       className="btn-primary text-xs py-2 px-3"
                     >
                       Add
@@ -670,9 +688,9 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-          {/* Right Column - Order Total (Sticky) */}
-          <div className="lg:col-span-1">
-            <div className="sticky top-24 bg-white border border-slate-200 rounded-lg p-4 md:p-6">
+            )}
+
+            <div className="bg-white border border-slate-200 rounded-lg p-4 md:p-6">
               <h3 className="text-lg md:text-xl font-semibold text-slate-900 mb-4 md:mb-6">
                 Order Total
               </h3>
@@ -687,6 +705,12 @@ export default function CheckoutPage() {
                   <div className="flex justify-between text-xs md:text-sm text-emerald-700">
                     <span>BAC Water bulk add-on</span>
                     <span className="font-semibold">-{formatPrice(bundleDiscount)}</span>
+                  </div>
+                )}
+                {bpcDiscount > 0 && (
+                  <div className="flex justify-between gap-2 text-xs md:text-sm text-emerald-700">
+                    <span>{BPC_DISCOUNT_LABEL}</span>
+                    <span className="font-semibold">-{formatPrice(bpcDiscount)}</span>
                   </div>
                 )}
 
@@ -716,7 +740,7 @@ export default function CheckoutPage() {
                 your email.
               </p>
             </div>
-          </div>
+          </aside>
         </form>
       </section>
     </div>

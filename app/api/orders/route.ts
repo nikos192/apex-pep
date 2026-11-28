@@ -16,9 +16,7 @@ const SHOP_NAME = "Apex Labs Australia";
 export async function POST(request: NextRequest) {
   try {
     const rawPayload: OrderPayload = await request.json();
-    const payload = normalizeOrderPayload(rawPayload);
-
-    const validation = validateOrderPayload(payload);
+    const validation = validateOrderPayload(rawPayload);
     if (!validation.valid) {
       return NextResponse.json(
         { success: false, error: validation.errors.join("; ") },
@@ -26,6 +24,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const payload = normalizeOrderPayload(rawPayload);
+    if (payload.total !== rawPayload.total || payload.subtotal !== rawPayload.subtotal) {
+      return NextResponse.json(
+        { success: false, error: "Prices have changed. Refresh checkout to review your updated order total." },
+        { status: 409 }
+      );
+    }
     const orderNumber = generateOrderNumber();
 
     const createdAt = new Date();

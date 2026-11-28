@@ -5,16 +5,16 @@ import { useCart } from "@/app/context/CartContext";
 import type { CartItem } from "@/lib/types";
 
 export function useCartActions() {
-  const { cart, addItem, removeItem, updateQuantity, clearCart } = useCart();
+  const { cart, addItem, removeItem, updateQuantity, clearCart, openCart } = useCart();
 
   const addToCart = useCallback(
-    (product: { id: string; name: string; price: number; image: string }) => {
+    (product: { id: string; name: string; price: number; image: string }, quantity = 1) => {
       const cartItem: CartItem = {
         id: `${product.id}-${Date.now()}`,
         productId: product.id,
         name: product.name,
         price: product.price,
-        quantity: 1,
+        quantity,
         image: product.image,
       };
 
@@ -41,6 +41,7 @@ export function useCartActions() {
 
   return {
     cart,
+    openCart,
     addToCart,
     updateItemQuantity,
     removeItemFromCart,

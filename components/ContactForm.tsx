@@ -1,284 +1,78 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
+import { useState, type FormEvent } from "react";
+import { SITE_EMAIL } from "@/lib/site";
+import styles from "./SupportPage.module.css";
 
-interface FormData {
-  name: string;
-  email: string;
-  subject: string;
-  message: string;
-  orderNumber: string;
-  company: string; // Honeypot field
-}
+export function ContactForm({ subject = "", message = "" }: { subject?: string; message?: string }) {
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
-interface FormError {
-  field: string;
-  message: string;
-}
-
-export function ContactForm() {
-  const [formData, setFormData] = useState<FormData>({
-    name: '',
-    email: '',
-    subject: '',
-    message: '',
-    orderNumber: '',
-    company: '',
-  });
-
-  const [isLoading, setIsLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState('');
-  const [errors, setErrors] = useState<FormError[]>([]);
-
-  const validateForm = (): boolean => {
-    const newErrors: FormError[] = [];
-
-    if (!formData.name.trim()) {
-      newErrors.push({ field: 'name', message: 'Full name is required' });
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sending) return;
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    const nextErrors: Record<string, string> = {};
+    for (const name of ["name", "email", "subject", "message"]) {
+      const field = form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement;
+      if (!field.value.trim()) nextErrors[name] = `Enter your ${name}.`;
+      else if (name === "email" && field.validity.typeMismatch) nextErrors[name] = "Enter an email address with a valid domain.";
+      else if (name === "message" && field.value.trim().length < 10) nextErrors[name] = "Enter at least 10 characters.";
     }
-
-    if (!formData.email.trim()) {
-      newErrors.push({ field: 'email', message: 'Email address is required' });
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      newErrors.push({ field: 'email', message: 'Please enter a valid email' });
-    }
-
-    if (!formData.subject.trim()) {
-      newErrors.push({ field: 'subject', message: 'Subject is required' });
-    }
-
-    if (!formData.message.trim()) {
-      newErrors.push({ field: 'message', message: 'Message is required' });
-    } else if (formData.message.trim().length < 10) {
-      newErrors.push({ field: 'message', message: 'Message must be at least 10 characters' });
-    }
-
-    setErrors(newErrors);
-    return newErrors.length === 0;
-  };
-
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-
-    // Clear error for this field when user starts typing
-    setErrors((prev) => prev.filter((err) => err.field !== name));
-  };
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setError('');
-    setSuccess(false);
-
-    if (!validateForm()) {
+    setErrors(nextErrors);
+    setSent(false);
+    setFailed(false);
+    const first = Object.keys(nextErrors)[0];
+    if (first) {
+      (form.elements.namedItem(first) as HTMLElement).focus();
       return;
     }
-
-    setIsLoading(true);
-
+    setSending(true);
     try {
-      const response = await fetch('/api/contact', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to send message');
-      }
-
-      setSuccess(true);
-      setFormData({
-        name: '',
-        email: '',
-        subject: '',
-        message: '',
-        orderNumber: '',
-        company: '',
-      });
-
-      // Clear success message after 5 seconds
-      setTimeout(() => setSuccess(false), 5000);
-    } catch (err) {
-      setError(
-        'Failed to send message. Please try emailing us directly at andy@peptideapex.com or contacting us on Telegram.'
-      );
-      console.error('Form submission error:', err);
+      const response = await fetch("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      if (!response.ok) throw new Error("Enquiry submission failed");
+      form.reset();
+      setSent(true);
+    } catch {
+      setFailed(true);
     } finally {
-      setIsLoading(false);
+      setSending(false);
     }
-  };
+  }
 
-  const getFieldError = (field: string) => {
-    return errors.find((err) => err.field === field)?.message;
-  };
+  function field(name: string) {
+    return {
+      name, id: `contact-${name}`,
+      "aria-invalid": errors[name] ? true : undefined,
+      "aria-describedby": errors[name] ? `error-${name}` : undefined,
+    };
+  }
+  function error(name: string) {
+    return errors[name] && <p className={styles.error} id={`error-${name}`}>{errors[name]}</p>;
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-2xl mx-auto space-y-6">
-      {/* Success Message */}
-      {success && (
-        <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-          <p className="text-green-900 font-medium">
-            ✓ Message sent successfully. Our team will respond shortly.
-          </p>
-        </div>
-      )}
-
-      {/* Error Message */}
-      {error && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-          <p className="text-red-900 text-sm">{error}</p>
-        </div>
-      )}
-
-      {/* Honeypot Field - Hidden */}
-      <input
-        type="text"
-        name="company"
-        value={formData.company}
-        onChange={handleChange}
-        tabIndex={-1}
-        autoComplete="off"
-        placeholder="Company (leave blank)"
-        className="hidden"
-      />
-
-      {/* Full Name */}
-      <div>
-        <label htmlFor="name" className="block text-sm font-semibold text-slate-900 mb-2">
-          Full Name <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="text"
-          id="name"
-          name="name"
-          value={formData.name}
-          onChange={handleChange}
-          className={`w-full px-4 py-3 border rounded-lg font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
-            getFieldError('name')
-              ? 'border-red-300 bg-red-50'
-              : 'border-slate-200 bg-white'
-          }`}
-          placeholder="Your full name"
-          disabled={isLoading}
-        />
-        {getFieldError('name') && (
-          <p className="text-red-600 text-sm mt-1">{getFieldError('name')}</p>
-        )}
+    <form className={styles.form} onSubmit={submit} noValidate onInput={(event) => {
+      const { name } = event.target as HTMLInputElement;
+      if (errors[name]) setErrors((previous) => ({ ...previous, [name]: "" }));
+      if (sent) setSent(false);
+    }}>
+      <fieldset disabled={sending} className="contents">
+      <input type="text" name="company" className="hidden" aria-hidden="true" tabIndex={-1} autoComplete="off" />
+      <div className={styles.fields}>
+        <div><label htmlFor="contact-name">Full name</label><input {...field("name")} autoComplete="name" required />{error("name")}</div>
+        <div><label htmlFor="contact-email">Email address</label><input {...field("email")} type="email" inputMode="email" autoComplete="email" spellCheck={false} required />{error("email")}</div>
       </div>
-
-      {/* Email Address */}
-      <div>
-        <label htmlFor="email" className="block text-sm font-semibold text-slate-900 mb-2">
-          Email Address <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="email"
-          id="email"
-          name="email"
-          value={formData.email}
-          onChange={handleChange}
-          className={`w-full px-4 py-3 border rounded-lg font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
-            getFieldError('email')
-              ? 'border-red-300 bg-red-50'
-              : 'border-slate-200 bg-white'
-          }`}
-          placeholder="your@email.com"
-          disabled={isLoading}
-        />
-        {getFieldError('email') && (
-          <p className="text-red-600 text-sm mt-1">{getFieldError('email')}</p>
-        )}
-      </div>
-
-      {/* Subject */}
-      <div>
-        <label htmlFor="subject" className="block text-sm font-semibold text-slate-900 mb-2">
-          Subject <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="text"
-          id="subject"
-          name="subject"
-          value={formData.subject}
-          onChange={handleChange}
-          className={`w-full px-4 py-3 border rounded-lg font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
-            getFieldError('subject')
-              ? 'border-red-300 bg-red-50'
-              : 'border-slate-200 bg-white'
-          }`}
-          placeholder="How can we help?"
-          disabled={isLoading}
-        />
-        {getFieldError('subject') && (
-          <p className="text-red-600 text-sm mt-1">{getFieldError('subject')}</p>
-        )}
-      </div>
-
-      {/* Order Number (Optional) */}
-      <div>
-        <label htmlFor="orderNumber" className="block text-sm font-semibold text-slate-900 mb-2">
-          Order Number <span className="text-slate-500">(optional)</span>
-        </label>
-        <input
-          type="text"
-          id="orderNumber"
-          name="orderNumber"
-          value={formData.orderNumber}
-          onChange={handleChange}
-          className="w-full px-4 py-3 border border-slate-200 rounded-lg font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors bg-white"
-          placeholder="APL-20250217-XXXXX"
-          disabled={isLoading}
-        />
-      </div>
-
-      {/* Message */}
-      <div>
-        <label htmlFor="message" className="block text-sm font-semibold text-slate-900 mb-2">
-          Message <span className="text-red-500">*</span>
-        </label>
-        <textarea
-          id="message"
-          name="message"
-          value={formData.message}
-          onChange={handleChange}
-          rows={6}
-          className={`w-full px-4 py-3 border rounded-lg font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors resize-none ${
-            getFieldError('message')
-              ? 'border-red-300 bg-red-50'
-              : 'border-slate-200 bg-white'
-          }`}
-          placeholder="Please provide details about your enquiry..."
-          disabled={isLoading}
-        />
-        {getFieldError('message') && (
-          <p className="text-red-600 text-sm mt-1">{getFieldError('message')}</p>
-        )}
-      </div>
-
-      {/* Submit Button */}
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="w-full py-3 px-6 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 text-white font-semibold rounded-lg transition-colors duration-200"
-      >
-        {isLoading ? (
-          <span className="flex items-center justify-center gap-2">
-            <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            Sending...
-          </span>
-        ) : (
-          'Send Message'
-        )}
-      </button>
+      <div><label htmlFor="contact-subject">Subject</label><input {...field("subject")} defaultValue={subject} required />{error("subject")}</div>
+      <div><label htmlFor="contact-order">Order number <span>(optional)</span></label><input id="contact-order" name="orderNumber" autoComplete="off" spellCheck={false} /></div>
+      <div><label htmlFor="contact-message">Message</label><textarea {...field("message")} rows={5} minLength={10} defaultValue={message} required />{error("message")}</div>
+      <button type="submit" className="btn-primary" disabled={sending}>{sending ? "Sending…" : "Send enquiry"}</button>
+      </fieldset>
+      {sent && <p className={styles.status} role="status">Message sent. The team can reply to the email address you supplied.</p>}
+      {failed && <p className={styles.error} role="alert">Your message could not be sent. Try again or email <a href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a>.</p>}
     </form>
   );
 }

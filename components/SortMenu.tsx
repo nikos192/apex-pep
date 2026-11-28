@@ -1,45 +1,28 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+export type CatalogueSort = "featured" | "price-asc" | "price-desc" | "name";
 
-interface SortOption {
-  label: string;
-  value: "featured" | "price-asc" | "price-desc" | "name";
-}
-
-interface SortMenuProps {
-  currentSort: "featured" | "price-asc" | "price-desc" | "name";
-  onSortChange: (sort: "featured" | "price-asc" | "price-desc" | "name") => void;
-}
-
-const SORT_OPTIONS: SortOption[] = [
-  { label: "Featured", value: "featured" },
-  { label: "Price: Low to High", value: "price-asc" },
-  { label: "Price: High to Low", value: "price-desc" },
-  { label: "Name: A - Z", value: "name" },
+const options: { label: string; value: CatalogueSort }[] = [
+  { label: "Catalogue order", value: "featured" },
+  { label: "Price, low to high", value: "price-asc" },
+  { label: "Price, high to low", value: "price-desc" },
+  { label: "Name, A to Z", value: "name" },
 ];
 
-export function SortMenu({ currentSort, onSortChange }: SortMenuProps) {
+export function SortMenu({ currentSort, onSortChange }: {
+  currentSort: CatalogueSort;
+  onSortChange: (sort: CatalogueSort) => void;
+}) {
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor="sort" className="text-sm font-medium text-slate-900">
-        Sort by:
-      </label>
+    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 sm:text-sm">
+      <span>Sort by</span>
       <select
-        id="sort"
         value={currentSort}
-        onChange={(e) => onSortChange(e.target.value as "featured" | "price-asc" | "price-desc" | "name")}
-        className={cn(
-          "input-field px-3 py-2 text-sm",
-          "bg-white appearance-none cursor-pointer"
-        )}
+        onChange={(event) => onSortChange(event.target.value as CatalogueSort)}
+        className="min-h-11 max-w-44 rounded-md border border-slate-300 bg-white py-2 pl-2.5 pr-1 text-sm font-medium text-slate-900"
       >
-        {SORT_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
-    </div>
+    </label>
   );
 }

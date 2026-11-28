@@ -1,29 +1,20 @@
-"use client";
-
 import Image from "next/image";
-import { useState } from "react";
 
 interface ProductImageProps {
   src: string;
   alt: string;
-  fill?: boolean;
+  sizes: string;
   priority?: boolean;
-  className?: string;
 }
 
-export function ProductImage({ src, alt, fill = true, priority = false, className }: ProductImageProps) {
-  const [imageSrc, setImageSrc] = useState(src);
+export function ProductImage({ src, alt, sizes, priority = false }: ProductImageProps) {
+  if (!src) {
+    return (
+      <div className="absolute inset-0 grid place-items-center bg-[#edf0f2] px-4 text-center text-sm text-slate-600">
+        Product photo pending
+      </div>
+    );
+  }
 
-  return (
-    <Image
-      src={imageSrc}
-      alt={alt}
-      fill={fill}
-      priority={priority}
-      className={className}
-      onError={() => {
-        setImageSrc("/images/placeholder.png");
-      }}
-    />
-  );
+  return <Image src={src} alt={alt} sizes={sizes} priority={priority} fill className="object-cover" />;
 }

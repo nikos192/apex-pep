@@ -13,6 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/about` },
     { url: `${SITE_URL}/shipping` },
     { url: `${SITE_URL}/contact` },
+    { url: `${SITE_URL}/privacy` },
   ];
 
   const products: MetadataRoute.Sitemap = [...PRODUCTS, ...BULK_PRODUCTS].map((product) => ({

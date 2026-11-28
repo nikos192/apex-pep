@@ -1,4 +1,13 @@
-import { getProduct } from "./catalog";
+import {
+  BAC_WATER_BULK_ADDON_PRICE,
+  BAC_WATER_BULK_ID,
+  BPC_SINGLE_ID,
+  BULK_PRODUCT_IDS,
+  getBpcDiscount,
+  getProduct,
+  getProductDisplayName,
+  getProductFormat,
+} from "./catalog";
 
 export interface CartItem {
   id: string;
@@ -31,6 +40,7 @@ export interface OrderPayload {
   promoDiscount?: number;
   bundleDiscount?: number;
   bundleDiscountLabel?: string;
+  bpcDiscount?: number;
   paymentMethod: "Direct bank transfer";
   shippingCost: number;
   items: CartItem[];
@@ -89,28 +99,65 @@ export function normalizePromoCode(promoCode?: string): string {
   return (promoCode || "").trim().toUpperCase();
 }
 
+export function getCartPricing(cartItems: CartItem[]) {
+  const items = cartItems.map((item) => {
+    const product = getProduct(item.productId);
+    if (!product) return item;
+    return {
+      ...item,
+      name: `${getProductDisplayName(product)} · ${getProductFormat(product)}`,
+      image: product.image,
+      price: product.salePrice ?? product.regularPrice,
+    };
+  });
+  const subtotal = items.reduce((sum, item) => sum + item.quantity * item.price, 0);
+  const bpcItems = items.filter((item) => item.productId === BPC_SINGLE_ID);
+  const bpcQuantity = bpcItems.reduce((sum, item) => sum + item.quantity, 0);
+  const bpcDiscount = getBpcDiscount(bpcQuantity, bpcItems[0]?.price ?? 0);
+
+  const hasQualifyingBulkItem = items.some(
+    (item) => item.productId !== BAC_WATER_BULK_ID && BULK_PRODUCT_IDS.includes(item.productId)
+  );
+  const waterItems = items.filter((item) => item.productId === BAC_WATER_BULK_ID);
+  const bundleDiscount = hasQualifyingBulkItem ? waterItems.reduce((sum, item) => {
+    const savingPerPack = Math.max(0, item.price - BAC_WATER_BULK_ADDON_PRICE);
+    return sum + savingPerPack * item.quantity;
+  }, 0) : 0;
+
+  return {
+    items,
+    subtotal,
+    bpcDiscount,
+    bundleDiscount,
+    total: subtotal - bpcDiscount - bundleDiscount,
+  };
+}
+
 export function getOrderPricing({
   subtotal,
   shippingCost,
   promoCode,
   bundleDiscount = 0,
+  bpcDiscount = 0,
 }: {
   subtotal: number;
   shippingCost: number;
   promoCode?: string;
   bundleDiscount?: number;
+  bpcDiscount?: number;
 }) {
   const normalizedPromoCode = normalizePromoCode(promoCode);
   const promoPercent = VALID_PROMOS[normalizedPromoCode] || 0;
-  const subtotalAfterBundle = Math.max(0, subtotal - bundleDiscount);
-  const promoDiscount = Math.round(subtotalAfterBundle * promoPercent * 100) / 100;
-  const discountedSubtotal = Math.max(0, subtotalAfterBundle - promoDiscount);
+  const subtotalAfterOffers = Math.max(0, subtotal - bundleDiscount - bpcDiscount);
+  const promoDiscount = Math.round(subtotalAfterOffers * promoPercent * 100) / 100;
+  const discountedSubtotal = Math.max(0, subtotalAfterOffers - promoDiscount);
 
   return {
     normalizedPromoCode,
     promoPercent,
     promoDiscount,
     bundleDiscount,
+    bpcDiscount,
     discountedSubtotal,
     total: discountedSubtotal + shippingCost,
   };
@@ -121,18 +168,28 @@ export function normalizeOrderPayload(payload: OrderPayload): OrderPayload {
     promoCode: _promoCode,
     promoPercent: _promoPercent,
     promoDiscount: _promoDiscount,
+    bpcDiscount: _bpcDiscount,
+    bundleDiscount: _bundleDiscount,
+    bundleDiscountLabel: _bundleDiscountLabel,
     total: _total,
     ...rest
   } = payload;
+  const cart = getCartPricing(payload.items);
   const pricing = getOrderPricing({
-    subtotal: payload.subtotal,
+    ...cart,
     shippingCost: payload.shippingCost,
     promoCode: payload.promoCode,
-    bundleDiscount: payload.bundleDiscount,
   });
 
   return {
     ...rest,
+    items: cart.items,
+    subtotal: cart.subtotal,
+    ...(cart.bpcDiscount > 0 && { bpcDiscount: cart.bpcDiscount }),
+    ...(cart.bundleDiscount > 0 && {
+      bundleDiscount: cart.bundleDiscount,
+      bundleDiscountLabel: "BAC Water bulk add-on",
+    }),
     ...(pricing.normalizedPromoCode && { promoCode: pricing.normalizedPromoCode }),
     ...(pricing.promoPercent > 0 && {
       promoPercent: pricing.promoPercent,
@@ -179,12 +236,19 @@ export function validateOrderPayload(payload: OrderPayload): {
     errors.push("Postcode is required");
   }
 
-  if (!payload.items || payload.items.length === 0) {
+  if (!Array.isArray(payload.items) || payload.items.length === 0) {
     errors.push("Cart cannot be empty");
   } else {
     for (const item of payload.items) {
-      const product = getProduct(item.productId);
-      if (product?.available === false) {
+      const product = getProduct(item?.productId);
+      if (!product) {
+        errors.push("A product in your cart is no longer in the catalogue.");
+        continue;
+      }
+      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1) {
+        errors.push(`Please choose a whole quantity of at least one for ${product.name}.`);
+      }
+      if (product.available === false) {
         errors.push(
           product.badge === "Delayed"
             ? `${product.name} is currently delayed and cannot be ordered.`

@@ -1,3 +1,5 @@
+import { BPC_DISCOUNT_LABEL } from "@/lib/catalog";
+
 interface OrderItem {
   name: string;
   quantity: number;
@@ -9,6 +11,7 @@ interface OrderSummaryCardProps {
   subtotal: number;
   shipping: number;
   total: number;
+  bpcDiscount?: number;
   promoDiscount?: number;
   bundleDiscount?: number;
   bundleDiscountLabel?: string;
@@ -19,8 +22,9 @@ export default function OrderSummaryCard({
   subtotal,
   shipping,
   total,
-  promoDiscount,
-  bundleDiscount,
+  bpcDiscount = 0,
+  promoDiscount = 0,
+  bundleDiscount = 0,
   bundleDiscountLabel,
 }: OrderSummaryCardProps) {
   return (
@@ -57,18 +61,24 @@ export default function OrderSummaryCard({
           <span className="text-slate-600">Subtotal</span>
           <span className="text-slate-900 font-medium">${subtotal.toFixed(2)} AUD</span>
         </div>
-          {bundleDiscount && bundleDiscount > 0 && (
-            <div className="flex justify-between">
-              <span className="text-slate-600">{bundleDiscountLabel || "Bundle discount"}</span>
-              <span className="text-emerald-700 font-medium">-${bundleDiscount.toFixed(2)} AUD</span>
-            </div>
-          )}
-          {promoDiscount && promoDiscount > 0 && (
-            <div className="flex justify-between">
-              <span className="text-slate-600">Discount</span>
-              <span className="text-slate-900 font-medium">-${promoDiscount.toFixed(2)} AUD</span>
-            </div>
-          )}
+        {bpcDiscount > 0 && (
+          <div className="flex justify-between">
+            <span className="text-slate-600">{BPC_DISCOUNT_LABEL}</span>
+            <span className="text-emerald-700 font-medium">-${bpcDiscount.toFixed(2)} AUD</span>
+          </div>
+        )}
+        {bundleDiscount > 0 && (
+          <div className="flex justify-between">
+            <span className="text-slate-600">{bundleDiscountLabel || "Bundle discount"}</span>
+            <span className="text-emerald-700 font-medium">-${bundleDiscount.toFixed(2)} AUD</span>
+          </div>
+        )}
+        {promoDiscount > 0 && (
+          <div className="flex justify-between">
+            <span className="text-slate-600">Discount</span>
+            <span className="text-slate-900 font-medium">-${promoDiscount.toFixed(2)} AUD</span>
+          </div>
+        )}
         <div className="flex justify-between">
           <span className="text-slate-600">Shipping</span>
           <span className="text-slate-900 font-medium">${shipping.toFixed(2)} AUD</span>

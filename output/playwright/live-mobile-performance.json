@@ -1,0 +1,56 @@
+{
+  "settings": {
+    "viewport": "390 × 844, device scale factor 1, Pixel 7 UA",
+    "browser": "158.0.8127.37",
+    "network": "120 ms, 1.6 Mbps down, 0.75 Mbps up",
+    "cpu": "4× slowdown",
+    "timing": "Every run launches a new headless Chrome, disables browser cache and samples three seconds after load. Bytes sum CDP loadingFinished.encodedDataLength across completed HTTP(S) requests."
+  },
+  "runs": [
+    {
+      "run": 1,
+      "lcpMs": 11916,
+      "bytes": 2429058,
+      "origins": {
+        "https://www.apexlabaus.com": 2423185,
+        "https://api.goaffpro.com": 5873
+      },
+      "paint": {
+        "time": 11916,
+        "tag": "IMG",
+        "text": "",
+        "url": "https://www.apexlabaus.com/hero/hero-image.png"
+      }
+    },
+    {
+      "run": 2,
+      "lcpMs": 11916,
+      "bytes": 2429094,
+      "origins": {
+        "https://www.apexlabaus.com": 2423214,
+        "https://api.goaffpro.com": 5880
+      },
+      "paint": {
+        "time": 11916,
+        "tag": "IMG",
+        "text": "",
+        "url": "https://www.apexlabaus.com/hero/hero-image.png"
+      }
+    },
+    {
+      "run": 3,
+      "lcpMs": 11916,
+      "bytes": 2429116,
+      "origins": {
+        "https://www.apexlabaus.com": 2423242,
+        "https://api.goaffpro.com": 5874
+      },
+      "paint": {
+        "time": 11916,
+        "tag": "IMG",
+        "text": "",
+        "url": "https://www.apexlabaus.com/hero/hero-image.png"
+      }
+    }
+  ]
+}

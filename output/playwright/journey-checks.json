@@ -1,0 +1,58 @@
+{
+  "checks": [
+    {
+      "name": "Home offers and product links",
+      "detail": "Both sale amounts, both product destinations and keyboard dismissal with focus returned to Vial offers were verified."
+    },
+    {
+      "name": "Mobile menu and keyboard",
+      "detail": "Used Enter and Tab in the mobile menu, closed it with Escape, confirmed focus returned to its trigger, then followed Bulk packs."
+    },
+    {
+      "name": "Catalogue search and sorting",
+      "detail": "Searched for BPC-157, cleared a no-results search and verified ascending AUD prices across 16 catalogue listings."
+    },
+    {
+      "name": "BPC-157 pair pricing, quantity and checkout",
+      "detail": "One, two and three single vials totalled $90, $135 and $225. Remove, Undo and refresh preserved the intended quantity. Two vials reached checkout at $155 including $20 shipping."
+    },
+    {
+      "name": "Available and unavailable listing states",
+      "detail": "The delayed TESA and coming-soon NAD+ pages both blocked adding to cart. Reta 30 mg showed $310 and $400 with an enabled purchase control."
+    },
+    {
+      "name": "Product documentation and support prefill",
+      "detail": "Followed report links for a single vial, a 10-vial pack and the mixed bundle. The enquiry carried product and pack information and a batch field. Also verified the dedicated reports selector."
+    },
+    {
+      "name": "Footer and policy navigation",
+      "detail": "All 10 internal footer destinations returned HTTP 200. The privacy link opened its dedicated page, and no footer entry pointed to a bare #."
+    },
+    {
+      "name": "320-pixel layout and long names",
+      "detail": "Checked 12 pages plus the cart at 320 pixels, including the longest pack name, mixed bundle, Reta sale pricing and checkout. No page, price, link or tested control extended beyond the viewport."
+    },
+    {
+      "name": "Catalogue card text at 320 pixels",
+      "detail": "Measured the text bounds inside all 24 single-product and bulk cards. Names, pack descriptions and both price values fit each card at 320 pixels."
+    },
+    {
+      "name": "All product report destinations",
+      "detail": "Checked the server-rendered report link for every one of the 24 catalogue products. Every link pointed to the matching product enquiry."
+    },
+    {
+      "name": "Desktop navigation and keyboard-operated cart",
+      "detail": "Followed the main navigation by keyboard, verified cart opening focus, focus containment, Escape and return focus, and toggled the shipping disclosure with Enter and Space."
+    },
+    {
+      "name": "Bulk shipping and add-on pricing",
+      "detail": "A $520 BPC 10-pack and the eligible $90 BAC Water add-on produced a $610 merchandise subtotal and $660 checkout total with bulk shipping."
+    }
+  ],
+  "afterObservations": [
+    "At 390 pixels wide, the first homepage product now starts 698 pixels down the page.",
+    "The catalogue’s first card starts at 432 pixels, and the mobile grid displays two products per row.",
+    "The BPC-157 Add to cart control now begins at 647 pixels on the same 390-pixel viewport."
+  ],
+  "findings": []
+}

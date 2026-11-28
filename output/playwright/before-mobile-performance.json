@@ -1,0 +1,56 @@
+{
+  "settings": {
+    "viewport": "390 × 844, device scale factor 1, Pixel 7 UA",
+    "browser": "158.0.8127.37",
+    "network": "120 ms, 1.6 Mbps down, 0.75 Mbps up",
+    "cpu": "4× slowdown",
+    "timing": "Every run launches a new headless Chrome, disables browser cache and samples three seconds after load. Bytes sum CDP loadingFinished.encodedDataLength across completed HTTP(S) requests."
+  },
+  "runs": [
+    {
+      "run": 1,
+      "lcpMs": 12032,
+      "bytes": 2459661,
+      "origins": {
+        "http://127.0.0.1:3242": 2453824,
+        "https://api.goaffpro.com": 5837
+      },
+      "paint": {
+        "time": 12032,
+        "tag": "IMG",
+        "text": "",
+        "url": "http://127.0.0.1:3242/hero/hero-image.png"
+      }
+    },
+    {
+      "run": 2,
+      "lcpMs": 12032,
+      "bytes": 2459661,
+      "origins": {
+        "http://127.0.0.1:3242": 2453824,
+        "https://api.goaffpro.com": 5837
+      },
+      "paint": {
+        "time": 12032,
+        "tag": "IMG",
+        "text": "",
+        "url": "http://127.0.0.1:3242/hero/hero-image.png"
+      }
+    },
+    {
+      "run": 3,
+      "lcpMs": 12032,
+      "bytes": 2459696,
+      "origins": {
+        "http://127.0.0.1:3242": 2453826,
+        "https://api.goaffpro.com": 5870
+      },
+      "paint": {
+        "time": 12032,
+        "tag": "IMG",
+        "text": "",
+        "url": "http://127.0.0.1:3242/hero/hero-image.png"
+      }
+    }
+  ]
+}

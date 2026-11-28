@@ -1,268 +1,146 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PRODUCTS, BULK_PRODUCTS, getProduct, getRelatedProducts, formatAUD } from "@/lib/catalog";
-import { Accordion } from "@/components/Accordion";
+import { AddToCartButton } from "@/components/AddToCartButton";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductImage } from "@/components/ProductImage";
-import { AddToCartButton } from "@/components/AddToCartButton";
 import { ProductPackOptions } from "@/components/ProductPackOptions";
-import { ShippingInfo } from "@/components/ShippingInfo";
-import StorageInstructions from "@/components/StorageInstructions";
-import { createPageMetadata } from "@/lib/site";
+import {
+  BAC_WATER_BULK_ADDON_PRICE, BAC_WATER_BULK_ID, BPC_SINGLE_ID, BULK_PRODUCTS,
+  BULK_PRODUCT_IDS, PRODUCTS, formatAUD, getBpcDiscount, getProduct,
+  getProductAvailability, getProductFormat, getRelatedProducts,
+} from "@/lib/catalog";
+import { createPageMetadata, SITE_URL } from "@/lib/site";
 
-interface ProductDetailPageProps {
-  params: {
-    slug: string;
-  };
+type ProductPageProps = { params: { slug: string } };
+
+export function generateStaticParams() {
+  return [...PRODUCTS, ...BULK_PRODUCTS].map(({ slug }) => ({ slug }));
 }
 
-export const dynamicParams = true;
-
-export async function generateStaticParams() {
-  return [...PRODUCTS, ...BULK_PRODUCTS].map((product) => ({
-    slug: product.slug,
-  }));
-}
-
-export async function generateMetadata({ params }: ProductDetailPageProps): Promise<Metadata> {
+export function generateMetadata({ params }: ProductPageProps): Metadata {
   const product = getProduct(params.slug);
   if (!product) return {};
-
+  const label = `${product.displayName} · ${getProductFormat(product)}`;
   return createPageMetadata({
-    title: `${product.name} | Apex Labs Australia`,
-    description: product.description.substring(0, 160),
+    title: `${label} | Apex Labs Australia`,
+    description: `${label}. View pack details, AUD pricing, availability and batch report requests at Apex Labs Australia.`,
     path: `/peptides/${product.slug}`,
-    image: product.image,
-    imageAlt: product.name,
+    image: product.image || undefined,
+    imageAlt: product.image ? label : undefined,
   });
 }
 
-export default function ProductDetailPage({ params }: ProductDetailPageProps) {
+export default function ProductPage({ params }: ProductPageProps) {
   const product = getProduct(params.slug);
+  if (!product) notFound();
 
-  if (!product) {
-    notFound();
-  }
-
-  const hasDiscount = product.salePrice && product.salePrice < product.regularPrice;
-  const discountPercent = hasDiscount
-    ? Math.round(((product.regularPrice - product.salePrice!) / product.regularPrice) * 100)
-    : 0;
-
-  const relatedProducts = getRelatedProducts(product.slug, 4);
+  const price = product.salePrice ?? product.regularPrice;
+  const isBulk = BULK_PRODUCT_IDS.includes(product.id);
+  const available = product.available !== false;
+  const collection = isBulk ? "/bulk-deals" : "/peptides";
+  const format = getProductFormat(product);
+  const availability = getProductAvailability(product);
+  const reportUrl = `/contact?product=${encodeURIComponent(product.slug)}&topic=report`;
+  const url = `${SITE_URL}/peptides/${product.slug}`;
+  const productLabel = `${product.displayName} · ${format}`;
+  const collectionLabel = isBulk ? "Bulk catalogue" : "Product catalogue";
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Product", "@id": `${url}#product`, url, name: productLabel, sku: product.id,
+        ...(product.image && { image: `${SITE_URL}${product.image}` }),
+        offers: {
+          "@type": "Offer", url, price, priceCurrency: "AUD",
+          availability: `https://schema.org/${available ? "InStock" : "OutOfStock"}`,
+          seller: { "@id": `${SITE_URL}/#organisation` },
+        },
+      },
+      {
+        "@type": "BreadcrumbList", itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: collectionLabel, item: `${SITE_URL}${collection}` },
+          { "@type": "ListItem", position: 3, name: product.displayName, item: url },
+        ],
+      },
+    ],
+  };
 
   return (
-    <div className="w-full">
-      {/* Breadcrumb */}
-      <div className="border-b border-slate-200 bg-white">
-        <div className="container-custom py-4 animate-fade-in">
-          <div className="flex items-center gap-2 text-sm">
-            <Link href="/" className="text-slate-600 hover:text-slate-900 transition-colors">
-              Home
-            </Link>
-            <span className="text-slate-300">/</span>
-            <Link href="/peptides" className="text-slate-600 hover:text-slate-900 transition-colors">
-              Peptides
-            </Link>
-            <span className="text-slate-300">/</span>
-            <span className="font-bold text-slate-900">{product.name}</span>
-          </div>
-        </div>
-      </div>
+    <div className="bg-white">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
+      <div className="container-custom">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 py-4 text-xs text-slate-600 sm:py-6">
+          <Link href="/" className="hover:underline">Home</Link>
+          <span aria-hidden="true">/</span>
+          <Link href={collection} className="hover:underline">{collectionLabel}</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="font-medium text-slate-800">{product.displayName}</span>
+        </nav>
 
-      {/* Product Detail Section */}
-      <section className="section-padding container-custom">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start animate-fade-in">
-          {/* Product Image */}
-          <div className="flex items-center justify-center sticky top-16 lg:top-24 h-fit">
-            <div className="w-full max-w-md aspect-square overflow-hidden rounded-lg border border-slate-200 shadow-sm relative">
-              {hasDiscount && (
-                <div className="absolute top-4 right-4 z-10 rounded-full bg-rose-600 px-4 py-2 text-sm font-black uppercase tracking-wide text-white shadow-lg">
-                  Sale · Save {discountPercent}%
-                </div>
-              )}
-              {product.image ? (
-                <div className="absolute inset-0 bg-slate-100">
-                  <ProductImage
-                    src={product.image}
-                    alt={product.name}
-                    fill
-                    className="object-cover"
-                    priority
-                  />
-                </div>
-              ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white p-8 text-center">
-                  <span className="text-xs tracking-[0.32em] uppercase font-semibold text-blue-200/80 mb-4">
-                    {product.badge}
-                  </span>
-                  <span className="text-3xl md:text-4xl font-extrabold leading-tight">
-                    {product.name}
-                  </span>
-                  <span className="mt-4 inline-block h-px w-14 bg-blue-300/60" />
-                  <span className="mt-4 text-sm text-blue-100/70">Apex Labs Australia</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Product Info */}
-          <div className="flex flex-col justify-start">
-            {/* Badge */}
-            <div className="inline-block w-fit px-3 py-1 bg-slate-100 text-xs font-bold text-slate-700 rounded mb-5">
-              {product.badge}
-            </div>
-
-            {/* Title */}
-            <h1 className="text-4xl md:text-5xl font-bold text-slate-900 mb-6 leading-tight">
-              {product.name}
-            </h1>
-
-            {/* Price */}
-            <div className="mb-8 pb-8 border-b border-slate-200">
-              {hasDiscount ? (
-                <div className="flex items-center gap-4">
-                  <span className="text-5xl font-black text-rose-600">
-                    {formatAUD(product.salePrice!)}
-                  </span>
-                  <span className="text-2xl text-slate-400 line-through">
-                    {formatAUD(product.regularPrice)}
-                  </span>
-                </div>
-              ) : (
-                <p className="text-5xl font-bold text-slate-900">
-                  {formatAUD(product.regularPrice)}
-                </p>
-              )}
-              {product.dosageForm && (
-                <p className="text-sm text-slate-600 mt-3 font-medium">{product.dosageForm}</p>
-              )}
-            </div>
-
-            <ProductPackOptions product={product} />
-
-            {/* Quick Description */}
-            <p className="text-slate-700 mb-8 leading-relaxed text-base">
-              {product.description}
+        <section className="grid items-start gap-4 pb-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-x-8 md:gap-y-4 md:pb-14 lg:gap-x-16">
+          <div className="md:col-start-2 md:row-start-1 md:pt-2">
+            <p className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${available ? "bg-teal-700" : "bg-amber-600"}`} />
+              {availability}
             </p>
-
-            {/* Key Points */}
-            {product.bullets.length > 0 && (
-              <div className="mb-8 bg-slate-50 border border-slate-200 rounded-lg p-5">
-                <h3 className="font-bold text-slate-900 mb-4 text-sm">
-                  Research Applications
-                </h3>
-                <ul className="space-y-2.5">
-                  {product.bullets.map((bullet, idx) => (
-                    <li key={idx} className="flex gap-3 text-sm text-slate-700">
-                      <span className="text-blue-600 font-bold flex-shrink-0">✓</span>
-                      {bullet}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {/* Add to Cart / Availability */}
-            {product.available === false ? (
-              <div className={`rounded-xl border px-6 py-5 text-center ${product.badge === "Delayed" ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-slate-100"}`}>
-                <p className="text-lg font-black text-slate-900">{product.badge === "Delayed" ? "Currently Delayed" : "Coming Soon"}</p>
-                <p className="mt-1 text-sm text-slate-600">
-                  {product.badge === "Delayed"
-                    ? "Stock is delayed. This product is currently unavailable to purchase."
-                    : "This product is not available to purchase yet."}
-                </p>
-              </div>
-            ) : (
-              <AddToCartButton product={product} />
-            )}
-
-            {/* Research Disclaimer */}
-            <div className="mt-8 p-5 bg-slate-50 border border-slate-200 rounded-lg">
-              <p className="text-xs text-slate-700 leading-relaxed">
-                <strong>Research Use Only:</strong> This product is for laboratory research only. Not for human consumption. Not intended to diagnose, treat, cure, or prevent any disease.
-              </p>
-            </div>
+            <h1 className="text-4xl font-semibold leading-[1.04] tracking-[-.055em] text-slate-950 sm:text-5xl">{product.displayName}</h1>
+            <p className="mt-2 text-base font-medium text-slate-600">{format}</p>
+            {product.form && <p className="mt-1 text-sm text-slate-600">{product.form}</p>}
           </div>
-        </div>
-      </section>
-
-      {/* Details Section */}
-      <section className="section-padding container-custom bg-white border-y border-slate-200 animate-fade-in">
-        <h2 className="text-4xl font-bold text-slate-900 mb-10">Product Information</h2>
-        <Accordion
-          items={[
-            {
-              title: "Overview",
-              defaultOpen: true,
-              children: (
-                <div className="space-y-4 text-slate-700">
-                  <p className="leading-relaxed">{product.description}</p>
-                  {product.bullets.length > 0 && (
-                    <div>
-                      <h4 className="font-bold text-slate-900 mb-3">
-                        Commonly Studied In:
-                      </h4>
-                      <ul className="space-y-2.5">
-                        {product.bullets.map((bullet, idx) => (
-                          <li key={idx} className="flex gap-3">
-                            <span className="text-blue-600 font-bold flex-shrink-0">•</span>
-                            {bullet}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              ),
-            },
-            {
-              title: "Storage & Handling",
-              children: <div className="py-2"><StorageInstructions /></div>,
-            },
-            {
-              title: "Shipping",
-              children: <ShippingInfo />,
-            },
-            {
-              title: "Disclaimer",
-              children: (
-                <div className="space-y-3 text-sm text-slate-700 leading-relaxed">
-                  <p>
-                    <strong className="text-slate-900">
-                      This product is intended for research use only in laboratory settings.
-                    </strong>
-                  </p>
-                  <p>
-                    This compound is not approved for human consumption and is not a pharmaceutical product.
-                  </p>
-                  <p>
-                    Not intended to diagnose, treat, cure, mitigate, or prevent any disease or medical condition.
-                  </p>
-                  <p>
-                    Purchase and use are restricted to qualified researchers and educational institutions. Buyer assumes full responsibility for legal and ethical compliance.
-                  </p>
-                </div>
-              ),
-            },
-          ]}
-        />
-      </section>
-
-      {/* Related Products */}
-      {relatedProducts.length > 0 && (
-        <section className="section-padding container-custom border-t border-slate-200 animate-slide-up">
-          <h2 className="text-4xl font-bold text-slate-900 mb-10">Related Products</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {relatedProducts.map((relProduct, idx) => (
-              <div key={relProduct.slug} className={`animate-slide-up delay-${idx}`}>
-                <ProductCard product={relProduct} />
-              </div>
-            ))}
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#e9edf0] md:col-start-1 md:row-span-2 md:row-start-1 md:aspect-square">
+            <ProductImage src={product.image} alt={`${product.displayName}, ${format}`} sizes="(min-width: 1280px) 580px, (min-width: 768px) 46vw, 92vw" priority />
+          </div>
+          <div className="md:col-start-2 md:row-start-2">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <strong className="text-3xl tracking-tight text-slate-950 sm:text-4xl">{formatAUD(price)}</strong>
+              <span className="text-xs font-medium text-slate-600">AUD</span>
+              {price < product.regularPrice && <del className="text-base text-slate-600"><span className="sr-only">Was </span>{formatAUD(product.regularPrice)}</del>}
+            </div>
+            {product.vialCount === 10 && <p className="mt-1 text-sm text-slate-600">{formatAUD(price / product.vialCount)} per vial</p>}
+            {product.id === BPC_SINGLE_ID && (
+              <p className="mt-3 border-l-2 border-blue-700 pl-3 text-sm text-slate-700">
+                <strong className="font-semibold text-blue-800">Buy 1, get 1 50% off.</strong>{" "}
+                Every pair is {formatAUD(price * 2 - getBpcDiscount(2, price))}.
+              </p>
+            )}
+            {product.id === BAC_WATER_BULK_ID && (
+              <p className="mt-3 border-l-2 border-blue-700 pl-3 text-sm text-slate-700">
+                {formatAUD(BAC_WATER_BULK_ADDON_PRICE)} per pack when ordered with another bulk product.
+              </p>
+            )}
+            {product.contents && <ul aria-label="Pack contents" className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700">{product.contents.map((content) => <li key={content}>{content}</li>)}</ul>}
+            <div className="mt-4 border-y border-slate-200 py-4">
+              {available ? <AddToCartButton product={product} /> : <p className="text-sm font-medium text-slate-700">This product is currently unavailable to order.</p>}
+              <ProductPackOptions product={product} />
+            </div>
+            <div className="py-3">
+              <h2 className="text-base font-semibold text-slate-950">Batch documentation</h2>
+              <p className="mt-1 text-sm text-slate-600">Include the lot number from your vial if you have it.</p>
+              <Link href={reportUrl} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline underline-offset-4">Request a batch report</Link>
+            </div>
+            <details className="border-t border-slate-200 text-sm text-slate-700">
+              <summary className="cursor-pointer py-3 font-semibold text-slate-900">Shipping &amp; handling</summary>
+              <p>{isBulk ? "Bulk shipping is $50 within Australia." : "Standard domestic shipping is $20."} Follow the storage and handling information supplied with your batch.</p>
+              <Link href="/shipping" className="inline-flex min-h-11 items-center font-semibold text-blue-700 underline">Shipping information</Link>
+            </details>
+            <p className="border-t border-slate-200 pt-3 text-xs text-slate-600">For laboratory research only. Not for human or veterinary use.</p>
           </div>
         </section>
-      )}
+      </div>
+
+      <section aria-labelledby="other-products" className="border-t border-slate-200 bg-slate-50">
+        <div className="container-custom py-8 sm:py-12">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="other-products" className="text-2xl font-semibold text-slate-950 sm:text-3xl">More from the catalogue</h2>
+            <Link href={collection} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline underline-offset-4">View catalogue</Link>
+          </div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-4 md:gap-x-5">
+            {getRelatedProducts(product.slug).map((item) => <ProductCard key={item.id} product={item} />)}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
